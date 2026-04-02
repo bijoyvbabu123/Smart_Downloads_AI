@@ -1,0 +1,7 @@
+watchdog
+ollama
+chromadb
+PyPDF2
+python-docx
+pillow
+pydantic
