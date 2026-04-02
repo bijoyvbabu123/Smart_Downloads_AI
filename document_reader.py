@@ -41,9 +41,6 @@ def describe_image(filepath: str) -> str:
         if not os.path.exists(filepath):
             return ""
 
-        with open(filepath, "rb") as f:
-            img_bytes = f.read()
-
         # Call llama3.2-vision via Ollama
         response = ollama.chat(
             model="llama3.2-vision",
@@ -51,7 +48,7 @@ def describe_image(filepath: str) -> str:
                 {
                     "role": "user",
                     "content": "Describe this image in detail so it can be indexed and searched later.",
-                    "images": [img_bytes],
+                    "images": [filepath],
                 }
             ],
         )

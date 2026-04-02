@@ -18,14 +18,23 @@ class DBManager:
         return hashlib.md5(content.encode("utf-8")).hexdigest()
 
     def add_document(self, content: str, filepath: str, category: str):
-        """Adds or updates a document in ChromaDB."""
-        if not content.strip():
-            return
+        """Adds or updates a document in ChromaDB with metadata-enriched text."""
+        path_obj = Path(filepath)
+        filename = path_obj.name
+        ext = path_obj.suffix
 
-        doc_id = self.hash_content(content)
+        search_text = (
+            f"File name: {filename}\nFile extension: {ext}\nFile category: {category}\n"
+        )
+        if content.strip():
+            search_text += f"\nFile content:\n{content}"
+
+        doc_id = self.hash_content(str(path_obj.resolve()) + search_text)
         metadata = {"filepath": filepath, "category": category}
 
-        self.collection.upsert(ids=[doc_id], documents=[content], metadatas=[metadata])
+        self.collection.upsert(
+            ids=[doc_id], documents=[search_text], metadatas=[metadata]
+        )
 
     def search(self, query: str, limit: int = 1) -> str:
         """Searches for a document based on query text and returns the file path of best match."""
