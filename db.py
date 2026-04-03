@@ -111,10 +111,17 @@ class DBManager:
             ids=[doc_id], documents=[search_text], metadatas=[metadata]
         )
 
-    def search(self, query: str, limit: int = 1) -> str:
-        """Searches for a document based on query text and returns the file path of best match."""
-        results = self.collection.query(query_texts=[query], n_results=limit)
+    def search(self, query: str, limit: int = 10) -> list[str]:
+        """Searches for documents based on query text and returns matching file paths."""
+        count = self.collection.count()
+        if count == 0:
+            return []
 
+        actual_limit = min(limit, count)
+        results = self.collection.query(query_texts=[query], n_results=actual_limit)
+
+        filepaths = []
         if results["metadatas"] and len(results["metadatas"][0]) > 0:
-            return results["metadatas"][0][0].get("filepath")
-        return None
+            for meta in results["metadatas"][0]:
+                filepaths.append(meta.get("filepath"))
+        return filepaths

@@ -84,9 +84,11 @@ def main():
             if not query.strip():
                 continue
 
-            filepath = db.search(query)
-            if filepath:
-                print(f"Match found! Exact location: {filepath}")
+            filepaths = db.search(query)
+            if filepaths:
+                print(f"Matches found (most similar first):")
+                for i, fp in enumerate(filepaths, 1):
+                    print(f"  {i}. {fp}")
             else:
                 print("No relevant files found.")
 
