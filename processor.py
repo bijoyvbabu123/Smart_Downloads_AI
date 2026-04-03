@@ -87,5 +87,6 @@ class Processor:
 
         self.create_link(path, category)
         self.db.add_document(content, file_path, category)
+        self.db.mark_file_processed(file_path, path.stat().st_mtime)
 
         print(f"Processed: {path.name} -> {category}/")

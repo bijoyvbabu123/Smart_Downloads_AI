@@ -15,23 +15,45 @@ def setup_directories():
             print(f"Created directory: {d}")
 
 
-def initial_scan(processor: Processor):
+def initial_scan(processor: Processor, db: DBManager):
     print("Performing initial scan of Downloads directory...")
+    current_categories = processor.get_existing_categories()
+    last_categories = db.get_last_categories()
+
+    categories_changed = set(current_categories) != set(last_categories)
+
+    if categories_changed:
+        print("Categories have changed. Processing all files...")
+        count = 0
+        for entry in DOWNLOADS_DIR.iterdir():
+            if entry.is_file():
+                processor.process_file(str(entry))
+                count += 1
+        db.set_last_categories(current_categories)
+        print(f"Initial scan completed. Processed {count} files.")
+        return
+
+    print("Checking for new or modified files...")
     count = 0
     for entry in DOWNLOADS_DIR.iterdir():
         if entry.is_file():
-            processor.process_file(str(entry))
-            count += 1
-    print(f"Initial scan completed. Processed {count} files.")
+            filepath = str(entry)
+            mtime = entry.stat().st_mtime
+            if not db.is_file_processed(filepath, mtime):
+                processor.process_file(filepath)
+                count += 1
+    print(f"Initial scan completed. Processed {count} new/modified files.")
 
 
-def reprocess_all(processor: Processor):
+def reprocess_all(processor: Processor, db: DBManager):
     print("Reprocessing all files due to new category detection...")
     count = 0
     for entry in DOWNLOADS_DIR.iterdir():
         if entry.is_file():
             processor.process_file(str(entry))
             count += 1
+
+    db.set_last_categories(processor.get_existing_categories())
     print(f"Reprocessing completed. Processed {count} files.")
 
 
@@ -42,7 +64,7 @@ def main():
     db = DBManager()
     processor = Processor(db)
 
-    initial_scan(processor)
+    initial_scan(processor, db)
 
     observer, handler = start_monitor(processor)
     print("Monitoring Downloads folder for changes...")
@@ -51,7 +73,7 @@ def main():
     try:
         while True:
             if handler.should_reprocess:
-                reprocess_all(processor)
+                reprocess_all(processor, db)
                 handler.should_reprocess = False
 
             sys.stdout.flush()

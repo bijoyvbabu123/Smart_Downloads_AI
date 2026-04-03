@@ -1,6 +1,8 @@
 import hashlib
 import chromadb
 from pathlib import Path
+import sqlite3
+import json
 from config import CHROMA_DB_DIR
 
 
@@ -12,6 +14,66 @@ class DBManager:
 
         self.client = chromadb.PersistentClient(path=str(CHROMA_DB_DIR))
         self.collection = self.client.get_or_create_collection(name="downloads")
+
+        # Initialize SQLite for state management
+        self.sqlite_path = CHROMA_DB_DIR / "file_process_state.db"
+        self.conn = sqlite3.connect(str(self.sqlite_path), check_same_thread=False)
+        self._init_sqlite()
+
+    def _init_sqlite(self):
+        cursor = self.conn.cursor()
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS processed_files (
+                            filepath TEXT PRIMARY KEY,
+                            mtime REAL
+                         )"""
+        )
+        cursor.execute(
+            """CREATE TABLE IF NOT EXISTS app_state (
+                            key TEXT PRIMARY KEY,
+                            value TEXT
+                         )"""
+        )
+        self.conn.commit()
+
+    def get_last_categories(self) -> list:
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT value FROM app_state WHERE key = 'categories'")
+        row = cursor.fetchone()
+        if row and row[0]:
+            try:
+                return json.loads(row[0])
+            except json.JSONDecodeError:
+                return []
+        return []
+
+    def set_last_categories(self, categories: list):
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)",
+            ("categories", json.dumps(categories)),
+        )
+        self.conn.commit()
+
+    def is_file_processed(self, filepath: str, mtime: float) -> bool:
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "SELECT mtime FROM processed_files WHERE filepath = ?", (filepath,)
+        )
+        row = cursor.fetchone()
+        if row:
+            stored_mtime = row[0]
+            if stored_mtime >= mtime:
+                return True
+        return False
+
+    def mark_file_processed(self, filepath: str, mtime: float):
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "INSERT OR REPLACE INTO processed_files (filepath, mtime) VALUES (?, ?)",
+            (filepath, mtime),
+        )
+        self.conn.commit()
 
     def hash_content(self, content: str) -> str:
         """Returns md5 hash of the given content string."""
