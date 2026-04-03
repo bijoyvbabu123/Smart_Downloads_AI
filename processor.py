@@ -90,3 +90,26 @@ class Processor:
         self.db.mark_file_processed(file_path, path.stat().st_mtime)
 
         print(f"Processed: {path.name} -> {category}/")
+
+    def handle_deleted_file(self, file_path: str):
+        print(f"Handling deleted file: {file_path}")
+        path = Path(file_path)
+
+        search_dirs = [UNKNOWN_DIR]
+        if CATEGORIES_DIR.exists():
+            for entry in CATEGORIES_DIR.iterdir():
+                if entry.is_dir() and entry.name not in ["_chroma_db_data", "unknown"]:
+                    search_dirs.append(entry)
+
+        for search_dir in search_dirs:
+            if search_dir.exists():
+                target_path = search_dir / path.name
+                if target_path.is_symlink():
+                    try:
+                        target_path.unlink()
+                        print(f"Removed broken link: {target_path}")
+                    except Exception as e:
+                        print(f"Error removing link {target_path}: {e}")
+
+        self.db.remove_document(file_path)
+        print(f"Cleaned up records for: {path.name}")

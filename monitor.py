@@ -37,6 +37,21 @@ class DownloadsHandler(FileSystemEventHandler):
             time.sleep(1)
             self.processor.process_file(str(path))
 
+    def on_deleted(self, event):
+        path = Path(event.src_path)
+
+        if event.is_directory:
+            return
+
+        try:
+            path.relative_to(CATEGORIES_DIR)
+            return  # inside categories, ignore
+        except ValueError:
+            pass  # outside categories, proceed
+
+        if path.parent == DOWNLOADS_DIR:
+            self.processor.handle_deleted_file(str(path))
+
 
 def start_monitor(processor: Processor):
     handler = DownloadsHandler(processor)

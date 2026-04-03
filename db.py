@@ -75,6 +75,19 @@ class DBManager:
         )
         self.conn.commit()
 
+    def unmark_file_processed(self, filepath: str):
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM processed_files WHERE filepath = ?", (filepath,))
+        self.conn.commit()
+
+    def remove_document(self, filepath: str):
+        """Removes a document from ChromaDB and unmarks it as processed."""
+        try:
+            self.collection.delete(where={"filepath": filepath})
+        except Exception as e:
+            print(f"Error removing document from ChromaDB: {e}")
+        self.unmark_file_processed(filepath)
+
     def hash_content(self, content: str) -> str:
         """Returns md5 hash of the given content string."""
         return hashlib.md5(content.encode("utf-8")).hexdigest()
